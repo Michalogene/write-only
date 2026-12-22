@@ -18,6 +18,8 @@ There is no feed, no numbers, no notifications, no account and no server.
 - **The radio** plays the weather, and the keys.
 - **The building across the street** has thirty windows. Start the thirty days and each day you post, one lights up.
 - **The counter** counts like X: 280, links are 23, emoji are 2. The bell rings when you have 20 left, and what doesn't fit is typed in red.
+- **Post as a picture**, on the paper, turns the page into a postcard of the room. On a computer it is copied and X opens: paste it there and press Post. On a phone it goes through the share sheet. If it can't be copied, it is downloaded.
+- **Day 7 of 30**: during the thirty days, each time a post is out, the room offers a picture of the building as it stands that day.
 - **The cat** is watching the street so you don't have to.
 
 `Ctrl Enter` posts, `Ctrl S` keeps a draft.
@@ -26,11 +28,15 @@ There is no feed, no numbers, no notifications, no account and no server.
 
 Drafts, posts and the thirty days live in your browser's local storage. The page's security policy forbids it from contacting anything but itself. Clearing site data erases them, so use **Room → Save a copy** now and then; **Bring one back** merges a copy in without removing anything.
 
-X doesn't tell us whether you pressed Post, so the room asks.
+X doesn't tell the website whether you pressed Post, so the room asks. The extension can see for itself.
 
 ## Close the feed too
 
-This folder is also a Chrome extension. Home, Explore and Notifications open the room instead, and when X drops you into the feed after posting, it brings you back. Profiles, messages and links to posts still work. It reads the address of the page, never its contents.
+This folder is also a Chrome extension. Home, Explore and Notifications open the room instead, and when X drops you into the feed after posting, it brings you back. Profiles, messages and links to posts still work.
+
+With the extension, **Post** opens X's composer in a small window of its own, dressed like the room: the composer is there, the rest of X is hidden. You press X's Post button yourself. Once X says it went, the window closes and the room knows. Close it without posting and your words are yours to change again. If X wants a sign-in, shows an error, or its composer doesn't turn up, the covers come off and you see X as it is. X in your other tabs is never touched.
+
+In that window the extension hides things, and watches for three: the composer, your press on Post, and X's word that it was sent. It never clicks, types or sends anything itself, because X's [automation rules](https://help.x.com/en/rules-and-policies/x-automation) don't allow scripting its website, even for a single post you wrote yourself. Everywhere else on X it reads the address of the page, never its contents.
 
 1. Download this repository and unzip it.
 2. Open `chrome://extensions` and turn on Developer mode.

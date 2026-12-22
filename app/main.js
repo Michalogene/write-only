@@ -10,7 +10,8 @@ const touch = matchMedia("(pointer: coarse)"), calm = matchMedia("(prefers-reduc
 const wait = (ms) => new Promise((r) => setTimeout(r, calm.matches ? Math.min(ms, 20) : ms));
 const room = new Room($("#room"));
 const prompts = ["What did you notice today?", "Say it plainly.", "One thing, then goodnight.", "Start in the middle.", "What changed your mind?", "Something small and true.", "Who needs to hear this?"];
-let busy = false, over = false, rang = false, page = {};
+const desk = globalThis.chrome?.runtime?.id ? import("../extension/room.js") : null;   // only as the extension
+let abroad = null, busy = false, over = false, rang = false, page = {};
 
 // ------------------------------------------------------------------ paper
 
@@ -35,6 +36,8 @@ function layout() {
   $("#t-radio").hidden = !g.radio; if (g.radio) put($("#t-radio"), room.box(g.radio));
   $("#t-drafts").hidden = $("#t-posts").hidden = tall;
   if (!tall) { put($("#t-drafts"), room.box([[0, .85], [.185, 1]])); put($("#t-posts"), room.box([[.825, .885], [1, 1]])); }
+  const strip = room.box(g.post).top - base;                                 // the bare paper between the roller and the machine
+  Object.assign($("#as-picture").style, { left: left + "px", width: width + "px", top: base + strip * .18 + "px", height: strip * .7 + "px", fontSize: Math.min(20, Math.max(15, size * .82)) + "px" });
   body.classList.toggle("raised", !!room.view.raise);
   roll();
 }
@@ -111,8 +114,11 @@ function quiet() { clearTimeout(hush); note.classList.remove("said"); }
 
 const intent = (t) => "https://x.com/intent/tweet?text=" + encodeURIComponent(t);
 
+/** X's composer: with your words in it, or empty when they travel as a picture. */
+const where = () => (store.sheet.as ? "https://x.com/intent/tweet" : intent(store.sheet.text.trim()));
+
 function openX() {
-  const url = intent(store.sheet.text.trim());
+  const url = where();
   let w;
   if (touch.matches) w = open(url, "_blank");
   else {
@@ -127,10 +133,15 @@ function slabs() {
   const away = store.sheet.away;
   $("#keep span").textContent = away ? "Not yet" : "Keep"; $("#post span").textContent = away ? "It\u2019s out" : "Post";
   body.classList.toggle("away", away); text.readOnly = away || busy;
+  if (abroad && !away) { abroad = null; desk.then((d) => d.drop()); }               // answered here: that window has no more to say
 }
 
 function next(blocked) {
-  say(blocked ? "Your browser kept X closed." : "X is open next door. Press Post there, then tell me.", { stay: true, link: [blocked ? "Open X" : "Open it again", intent(store.sheet.text.trim())] });
+  const { as } = store.sheet;
+  if (as === "shared") return say(WAYS.shared, { stay: true, act: ["Share it again", asPicture] });
+  if (desk) return say(as && abroad === "open" ? WAYS[as] : SAYS[abroad || "unsure"], { stay: true, act: abroad ? ["Show it", () => desk.then((d) => d.show())] : ["Open it again", as ? asPicture : direct] });
+  if (as) return blocked ? say(`Your browser kept X closed. ${WAYS[as]}`, { stay: true, link: ["Open X", where()] }) : say(WAYS[as], { stay: true, act: ["Open it again", asPicture] });
+  say(blocked ? "Your browser kept X closed." : "X is open next door. Press Post there, then tell me.", { stay: true, link: [blocked ? "Open X" : "Open it again", where()] });
 }
 
 function post() {
@@ -140,8 +151,56 @@ function post() {
   if (!text.value.trim()) { say("The page is still blank."); return text.focus(); }
   if (over) { const n = measure(text.value).length - LIMIT; say(n === 1 ? "One character too many." : `${n} characters too many.`); return text.focus(); }
   store.type(text.value);
+  if (desk) return direct();
   const blocked = openX();
   store.away(true); slabs(); text.blur(); next(blocked);
+}
+
+// How a page leaves as a picture. Pasting it, and pressing Post, are yours to do.
+const WAYS = {
+  copied: `The picture is copied. Paste it in X with ${/Mac|iPhone|iPad/.test(navigator.platform) ? "\u2318" : "Ctrl"}+V, then press Post there.`,
+  saved: "The picture is in your downloads. Add it in X, then press Post there.",
+  shared: "Once it\u2019s posted, tell me.",
+};
+
+/** The same page, as a postcard. Also how it goes again, once it has left. */
+async function asPicture() {
+  if (busy) return;
+  const again = store.sheet.away;
+  if (!again) {
+    if (!text.value.trim()) { say("The page is still blank."); return text.focus(); }
+    store.type(text.value);
+  }
+  room.dim = 1; sound.key(true); busy = true; body.classList.add("busy"); text.readOnly = true;
+  const as = await pass(postcard(store.sheet.text), "write-only").catch(() => { say("The picture didn\u2019t come out."); return null; });
+  busy = false; body.classList.remove("busy"); slabs();
+  if (!as) return;
+  text.blur();
+  if (as === "shared") { store.away(true, as); slabs(); return next(); }
+  store.away(true, as);
+  if (desk) return direct();
+  const blocked = openX();
+  slabs(); next(blocked);
+}
+
+// As the extension, X opens in a window dressed like the room, and that window says how it went.
+// `abroad` is what it is up to: a key of SAYS, or null when there is none.
+const SAYS = { open: "X is open. Press Post there.", login: "X wants you to sign in first. Then press Post there.", look: "X wants you for this one. Press Post there.", unsure: "Did it go out?" };
+const onstate = (s) => { abroad = s; if (store.sheet.away) next(); };
+
+function direct() {
+  const url = where(), look = !room.night ? "morning" : room.lampOn ? "lamp" : "dark";
+  abroad = "open"; store.away(true, store.sheet.as); slabs(); text.blur(); next();
+  return follow(desk.then((d) => d.deliver({ url, look, onstate })));
+}
+
+async function follow(ending) {
+  const how = await ending.catch(() => "closed");
+  if (how === "dropped" || !store.sheet.away) return;
+  abroad = null;
+  if (how === "sent") return out();
+  if (how === "unsure") return next();
+  store.away(false); slabs(); say("It didn\u2019t go. Your words are still here."); text.focus();
 }
 
 async function out() {
@@ -149,7 +208,7 @@ async function out() {
   quiet(); await turn(() => { sent = store.sent(); }, 640);
   slabs(); if (!sent) return;
   room.lit = store.lights(); room.wake(3000);
-  const n = room.lit.findIndex((on, i) => on && !before[i]), save = ["Save a picture", () => picture(sent.text)];
+  const n = room.lit.findIndex((on, i) => on && !before[i]), t = store.today(), save = t !== null && t < 30 ? [`Save Day ${t + 1} of 30`, building] : ["Save a picture", () => picture(sent.text)];
   say(n >= 0 && had !== null ? (n === 29 ? "It\u2019s out, and the last window is lit." : "It\u2019s out. A light came on across the street.") : "It\u2019s out. You can close this tab.", { stay: true, act: save });
   if (n >= 0 && had !== null) setTimeout(() => { if (!text.value && note.classList.contains("said") && !store.sheet.away) say("You can close this tab now.", { stay: true, act: save }); }, 5200);
   if (room.night) setTimeout(() => { if (!text.value) { room.dim = .5; room.wake(1500); } }, 2600);
@@ -211,6 +270,8 @@ for (const [id, fn] of [["keep", keep], ["post", post]]) {
   for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, up);
   b.addEventListener("click", fn);
 }
+
+$("#as-picture").onclick = asPicture;
 
 // ----------------------------------------------------------------- things
 
@@ -314,14 +375,11 @@ $("#file").onchange = async (e) => {
   text.value = store.sheet.text; show(); sync(); say(n === 0 ? "You already had everything in it." : n === 1 ? "One page is back." : `${n} pages are back.`);
 };
 
-/** A postcard of the room with these words on the paper. */
-async function picture(words) {
-  if (!room.ready) return say("The room can\u2019t be drawn in this browser.");
-  await document.fonts.ready;
-  const tall = room.geo.size[1] > room.geo.size[0], [w, h] = tall ? [1080, 1350] : [1600, 900], g = room.geo, [W, H] = g.size, k = Math.max(w / W, h / H);
-  const pw = (g.paper.right - g.paper.left) * W * k, size = pw * .885 / ((tall ? 28 : 33) * .6), line = size * 1.5;
-  const c2 = document.createElement("canvas").getContext("2d"); c2.font = `${size}px "Courier Prime"`;
-  const wide = pw * .9, lines = [];
+async function picture(words) { const canvas = await postcard(words); if (canvas) hand(canvas, "write-only"); }
+
+/** The words as rows, none wider than the paper. */
+function typed(words, size, wide) {
+  const c2 = document.createElement("canvas").getContext("2d"), lines = []; c2.font = `${size}px "Courier Prime"`;
   for (const para of words.split("\n")) {
     let row = "";
     for (const bit of para.match(/\s+|\S+/gu) || [""]) {
@@ -331,7 +389,22 @@ async function picture(words) {
     }
     lines.push(row.trimEnd());
   }
-  const need = lines.length * line + line * 1.55, top = g.paper.base - Math.max(need, line * 4) / (H * k);
+  return lines;
+}
+
+/** A postcard of the room with these words on the paper, or nothing, having said why. */
+async function postcard(words) {
+  if (!room.ready) return say("The room can\u2019t be drawn in this browser.");
+  await document.fonts.ready;
+  const tall = room.geo.size[1] > room.geo.size[0], [w, h] = tall ? [1080, 1350] : [1600, 900], g = room.geo, to = room.frame(w, h);
+  const pw = (g.paper.right - g.paper.left) * to.w, full = pw * .885 / ((tall ? 28 : 33) * .6), wide = pw * .9, space = to.y + g.paper.base * to.h - 24;
+  let size, line, lines;
+  for (size = full; ; size *= .92) {                                         // a long page is typed smaller, so it stays on the sheet
+    line = size * 1.5; lines = typed(words, size, wide);
+    if (lines.length * line + line * 1.55 <= space) break;
+    if (size < full * .5) return say("That\u2019s too long for one picture.");
+  }
+  const need = lines.length * line + line * 1.55, top = g.paper.base - Math.max(need, full * 6) / to.h;
   const { canvas, map } = room.picture(w, h, top), x = canvas.getContext("2d");
   x.font = `${size}px "Courier Prime"`; x.textBaseline = "alphabetic"; x.fillStyle = "#211812"; x.shadowColor = "#21181266"; x.shadowBlur = 1;
   const left = map.x + g.paper.left * map.w + (pw - Math.floor(wide / (size * .6)) * size * .6) / 2, foot = map.y + g.paper.base * map.h - line * .3;
@@ -340,14 +413,33 @@ async function picture(words) {
   x.textAlign = "center"; x.textBaseline = "middle"; x.shadowBlur = 0;
   x.font = `${cap * .5}px "Averia"`; x.fillStyle = "#3a2a1c"; x.fillText("Keep", ...at(g.keep)); x.fillStyle = "#ffe3c4"; x.fillText("Post", ...at(g.post));
   x.font = `${cap * .30}px "Courier Prime"`; x.fillStyle = "#e9cf9f"; x.fillText("write-only", ...at(g.count));
-  hand(canvas, "write-only");
+  return canvas;
+}
+const blob = (canvas, type) => new Promise((yes, no) => canvas.toBlob((b) => (b ? yes(b) : no(new Error("no picture"))), type, .93));
+const photo = async (canvas, name) => new File([await blob(canvas, "image/jpeg")], `${name}-${dayKey()}.jpg`, { type: "image/jpeg" });
+
+/** Send a picture on its way to X: the share sheet on a phone, else the clipboard, else a download.
+    Says which, or nothing when you changed your mind. `making` is a promise: Safari wants the clipboard asked at once. */
+async function pass(making, name) {
+  if (touch.matches && navigator.canShare) {
+    const canvas = await making; if (!canvas) return null;
+    const file = await photo(canvas, name);
+    if (navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return "shared"; } catch (e) { if (e.name === "AbortError") return null; } }
+  }
+  const png = making.then((c) => blob(c, "image/png")); png.catch(() => {});
+  try { await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]); return "copied"; } catch {}
+  const canvas = await making; if (!canvas) return null;
+  const file = await photo(canvas, name); download(file, file.name); return "saved";
 }
 async function hand(canvas, name) {
-  const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", .93)), file = new File([blob], `${name}-${dayKey()}.jpg`, { type: "image/jpeg" });
+  const file = await photo(canvas, name);
   if (touch.matches && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === "AbortError") return; } }
   download(file, file.name); say("The picture is in your downloads.");
 }
-$("#save-building").onclick = async () => {
+/** The building across the street, as it is today. */
+const building = () => facade().then((c) => hand(c, "thirty-days")).catch(() => say("The building can\u2019t be drawn just now."));
+$("#save-building").onclick = building;
+async function facade() {
   const load = (n) => new Promise((yes, no) => { const i = new Image(); i.onload = () => yes(i); i.onerror = no; i.src = new URL(`../assets/room/${n}.webp`, import.meta.url).href; });
   const [dark, lit] = await Promise.all([load("front-dark"), load("front-lit")]), c = document.createElement("canvas"), x = c.getContext("2d"), on = store.lights(), F = GEO.front;
   const s = 1350 / dark.height, dw = dark.width * s; c.width = 1080; c.height = 1350; x.drawImage(dark, (1080 - dw) / 2, 0, dw, 1350);
@@ -361,8 +453,8 @@ $("#save-building").onclick = async () => {
   const n = on.filter(Boolean).length, words = store.today() >= 30 ? `Thirty days. ${n} ${n === 1 ? "light" : "lights"}.` : `Day ${store.today() + 1} of 30.`;
   const fade = x.createLinearGradient(0, 1130, 0, 1350); fade.addColorStop(0, "#0a0908" + "00"); fade.addColorStop(1, "#0a0908" + "f0"); x.fillStyle = fade; x.fillRect(0, 1130, 1080, 220);
   x.font = '40px "Averia"'; x.fillStyle = "#f0dcb6"; x.textAlign = "center"; x.fillText(words, 540, 1296);
-  hand(c, "thirty-days");
-};
+  return c;
+}
 
 // ------------------------------------------------------------------ keeping up
 
@@ -409,5 +501,5 @@ if (!room.ok) body.classList.add("nogl", "set"); else room.load().catch(() => { 
 document.fonts.ready.then(() => { layout(); if (!touch.matches && !store.sheet.away && !$("dialog[open]")) { text.focus({ preventScroll: true }); text.setSelectionRange(text.value.length, text.value.length); } });
 if (/Mac|iPhone|iPad/.test(navigator.platform)) for (const k of document.querySelectorAll("#mod, .mod")) k.textContent = "\u2318";
 if (location.hostname.endsWith(".github.io")) { const s = $("#source"); $("a", s).href = `https://github.com/${location.hostname.split(".")[0]}/${location.pathname.split("/")[1] || location.hostname}`; s.hidden = false; }
-if (globalThis.chrome?.runtime?.id) import("../extension/room.js").then((m) => m.settle({ store, say, onback: () => say("Did it go out?", { stay: true, link: ["Open it again", intent(store.sheet.text.trim())] }) }));
+if (desk) desk.then(async (d) => { await d.settle({ store, say, onback: next }); const still = store.sheet.away && store.sheet.as !== "shared" && await d.resume(onstate); if (still) follow(still.ending); });
 else if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});

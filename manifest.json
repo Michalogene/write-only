@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Write-Only",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Closes the X feed. Home, Explore and Notifications open a quiet room to write in instead.",
   "icons": { "32": "assets/icons/32.png", "48": "assets/icons/48.png", "128": "assets/icons/128.png" },
   "action": { "default_title": "Open the room" },
@@ -9,7 +9,7 @@
   "permissions": ["declarativeNetRequestWithHostAccess", "storage"],
   "host_permissions": ["https://x.com/*", "https://twitter.com/*", "https://mobile.x.com/*", "https://mobile.twitter.com/*", "https://www.x.com/*", "https://www.twitter.com/*"],
   "declarative_net_request": { "rule_resources": [{ "id": "door", "enabled": true, "path": "extension/door.json" }] },
-  "content_scripts": [{ "matches": ["https://x.com/*", "https://twitter.com/*"], "js": ["extension/door.js"], "run_at": "document_start" }],
+  "content_scripts": [{ "matches": ["https://x.com/*", "https://twitter.com/*"], "css": ["extension/dress.css"], "js": ["extension/hand.js", "extension/door.js"], "run_at": "document_start" }],
   "web_accessible_resources": [{ "resources": ["index.html"], "matches": ["https://x.com/*", "https://twitter.com/*", "https://mobile.x.com/*", "https://mobile.twitter.com/*", "https://www.x.com/*", "https://www.twitter.com/*"] }],
   "minimum_chrome_version": "111"
 }

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 const require = createRequire(process.env.TOOLS || import.meta.url);
 const { chromium } = require("playwright");
-const URL_ = process.argv[2] || "http://127.0.0.1:4174/";
+const URL_ = process.argv[2] || "http://127.0.0.1:4174/", only = process.argv.slice(3);
 const b = await chromium.launch({ channel: process.env.CHANNEL || "chrome", args: ["--enable-gpu", "--ignore-gpu-blocklist"] });
 let failed = 0, passed = 0;
 const ok = (what, got, want = true) => { const good = JSON.stringify(got) === JSON.stringify(want); good ? passed++ : (failed++, console.log("FAIL", what, "\n   got ", JSON.stringify(got), "\n   want", JSON.stringify(want))); };
@@ -61,6 +61,12 @@ const thirty = async () => {
   const [x] = await Promise.all([c.waitForEvent("page"), p.click("#post")]); await x.close(); await p.click("#post"); await p.waitForTimeout(200); await idle(p);
   ok("a light comes on", (await p.textContent("#note")).startsWith("It\u2019s out. A light came on")); await p.click("#t-window", { position: { x: 5, y: 5 } });
   ok("three lights", await p.locator("#cells li.on").count(), 3);
+  const [mine] = await Promise.all([p.waitForEvent("download"), p.click("#save-building")]); const same = await readFile(await mine.path()); await p.keyboard.press("Escape");
+  // a second post, the same day: the building is offered again, and it is the very picture the drawer gives
+  await p.fill("#text", "Day four, again."); const [y] = await Promise.all([c.waitForEvent("page"), p.click("#post")]); await y.close(); await p.click("#post"); await p.waitForTimeout(200); await idle(p);
+  ok("the building of the day is offered", await p.textContent("#note button"), "Save Day 4 of 30");
+  const [day4] = await Promise.all([p.waitForEvent("download"), p.click("#note button")]); ok("the building of the day", [/^thirty-days-.*\.jpg$/.test(day4.suggestedFilename()), same.equals(await readFile(await day4.path()))], [true, true]);
+  await p.click("#t-window", { position: { x: 5, y: 5 } });
   const [pic] = await Promise.all([p.waitForEvent("download"), p.click("#save-building")]); await pic.saveAs(join(tmpdir(), "write-only-building.jpg"));
   await p.click("#leave"); ok("stopped", (await saved(p)).challenge, null); await p.click("#note >> text=Undo"); ok("undone", (await saved(p)).challenge.start, seed.challenge.start); ok("no errors", errors, []);
   await c.close();
@@ -98,5 +104,36 @@ const poor = async () => {
   const c = await b.newContext({ viewport: { width: 1280, height: 720 } }); await c.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return t === "webgl2" ? null : g.call(this, t, ...a); }; });
   const p = await c.newPage(); await p.goto(URL_); await p.waitForSelector("body.nogl.set"); await p.keyboard.type("Still works."); ok("without WebGL", await p.textContent("#count"), "268"); await c.close();
 };
-const t0 = Date.now(); await Promise.all([evening, thirty, copies, phone, offline, poor].map((f) => f().catch((e) => { failed++; console.log("FAIL", f.name, e.message.split("\n").slice(0, 6).join("\n")); })));
+/** Stand-ins for the clipboard and the share sheet, so a test never touches yours. */
+const desk = (how) => {
+  window.copies = []; window.shares = [];
+  const size = async (b) => { const i = await createImageBitmap(b); return [b.type, i.width, i.height].join(" "); };
+  Clipboard.prototype.write = async ([item]) => { if (how === "refuses") throw new DOMException("no", "NotAllowedError"); copies.push(await size(await item.getType("image/png"))); };
+  if (how === "shares") { navigator.canShare = () => true; navigator.share = async ({ files: [f], ...rest }) => { if (window.cancel) throw new DOMException("no", "AbortError"); shares.push([await size(f), /^write-only-.*\.jpg$/.test(f.name), Object.keys(rest).length].join(" ")); }; }
+};
+const postcards = async () => {
+  const s = await room(), { c, p } = s; await p.evaluate(desk, "copies");
+  ok("a blank page has no picture", await p.isVisible("#as-picture"), false);
+  const words = "x".repeat(200) + "\n" + "Longer than a post may be. ".repeat(6).trim(); await p.fill("#text", words); ok("too long to post, still a picture", [await p.evaluate(() => document.body.classList.contains("over")), await p.isVisible("#as-picture")], [true, true]);
+  const [x] = await Promise.all([c.waitForEvent("page"), p.click("#as-picture")]); await x.waitForLoadState();
+  ok("copied, then X opens empty", [await p.evaluate(() => window.copies), x.url()], [["image/png 1600 900"], "https://x.com/intent/tweet"]); await x.close();
+  ok("told to paste", (await p.textContent("#note")).startsWith("The picture is copied. Paste it in X with ")); ok("asks before counting it", [await p.textContent("#post"), await p.isVisible("#as-picture"), (await saved(p)).posts.length], ["It\u2019s out", false, 0]);
+  await p.reload(); await p.waitForSelector("body.awake.set"); await p.waitForTimeout(300); await p.evaluate(desk, "copies"); ok("remembers it was a picture", (await p.textContent("#note")).startsWith("The picture is copied."));
+  const [x2] = await Promise.all([c.waitForEvent("page"), p.click("#note >> text=Open it again")]); await x2.waitForLoadState(); ok("again: copied again", [await p.evaluate(() => window.copies.length), x2.url()], [1, "https://x.com/intent/tweet"]); await x2.close();
+  await p.click("#keep"); ok("not yet: the words are still there", [await p.inputValue("#text"), (await saved(p)).sheet.as], [words, null]);
+  await p.evaluate(desk, "refuses"); const [x3, dl] = await Promise.all([c.waitForEvent("page"), p.waitForEvent("download"), p.click("#as-picture")]); await x3.close();
+  ok("no clipboard: a download", [/^write-only-.*\.jpg$/.test(dl.suggestedFilename()), (await p.textContent("#note")).startsWith("The picture is in your downloads. Add it in X")], [true, true]);
+  await p.click("#post"); await p.waitForTimeout(200); await idle(p); ok("counted, in words", [(await saved(p)).posts.map((q) => q.text), await p.inputValue("#text")], [[words], ""]);
+  await p.fill("#text", "Too much. ".repeat(400)); await p.click("#as-picture"); await p.waitForFunction(() => document.querySelector("#note").textContent.includes("too long")); ok("a page no sheet can hold", [await p.textContent("#note"), await p.textContent("#post"), c.pages().length], ["That\u2019s too long for one picture.", "Post", 1]);
+  ok("postcards: no errors", s.errors, []); await c.close();
+};
+const sharing = async () => {
+  const { c, p, errors } = await room({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }); await p.evaluate(desk, "shares");
+  await p.fill("#text", "From the phone."); const box = await p.evaluate(() => { const a = document.querySelector("#as-picture").getBoundingClientRect(), b = document.querySelector("#post").getBoundingClientRect(); return [a.top >= document.querySelector("#text").getBoundingClientRect().bottom, a.bottom <= b.top + 1, a.height >= 24]; }); ok("between the words and the keys", box, [true, true, true]);
+  await p.evaluate(() => (window.cancel = true)); await p.tap("#as-picture"); await p.waitForTimeout(100); await idle(p); ok("changed your mind", [await p.textContent("#post"), await p.inputValue("#text"), (await saved(p)).sheet.away], ["Post", "From the phone.", false]);
+  await p.evaluate(() => (window.cancel = false)); await p.tap("#as-picture"); await p.waitForSelector("body.away"); ok("through the share sheet, nothing else opened", [await p.evaluate(() => [window.shares, window.copies]), c.pages().length], [[["image/jpeg 1080 1350 true 0"], []], 1]);
+  ok("asks", [await p.textContent("#note"), await p.textContent("#post")], ["Once it\u2019s posted, tell me. Share it again", "It\u2019s out"]);
+  await p.tap("#post"); await p.waitForTimeout(200); await idle(p); ok("shared: counted", (await saved(p)).posts.map((q) => q.text), ["From the phone."]); ok("sharing: no errors", errors, []); await c.close();
+};
+const t0 = Date.now(); await Promise.all([evening, thirty, copies, phone, offline, poor, postcards, sharing].filter((f) => !only.length || only.includes(f.name)).map((f) => f().catch((e) => { failed++; console.log("FAIL", f.name, e.message.split("\n").slice(0, 6).join("\n")); })));
 await b.close(); console.log(`${passed} passed, ${failed} failed, ${((Date.now() - t0) / 1000).toFixed(0)} s`); process.exit(failed ? 1 : 0);

@@ -57,6 +57,14 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 #count { font-family: var(--type); color: #e9cf9f; letter-spacing: .06em; font-variant-numeric: tabular-nums; text-shadow: 0 0 9px #e0913d73; pointer-events: none; transition: color .3s; }
 #count.near { color: #f3a84f; }
 #count.past { color: #ff8061; text-shadow: 0 0 9px #e0402473; }
+/* a line in pencil, on the paper under the roller */
+#as-picture { display: grid; place-items: center; white-space: nowrap; font: italic 400 16px/1 var(--book); color: #4a3726; pointer-events: auto; touch-action: manipulation; transition: opacity .3s, visibility .3s; }
+#as-picture span { text-decoration: underline; text-decoration-color: #21181255; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+#as-picture:hover span { text-decoration-color: currentColor; }
+#as-picture:focus-visible { outline-color: var(--ink); outline-offset: -3px; }
+.night.unlit #as-picture { color: #1d1a1a; }
+.empty #as-picture, .away #as-picture, .nogl #as-picture { opacity: 0; visibility: hidden; }
+.busy #as-picture { pointer-events: none; }
 .slab:focus-visible { outline-offset: 1px; border-radius: 5px; }
 
 /* ---- the things in the room */

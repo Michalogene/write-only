@@ -12,7 +12,7 @@ function tidy(raw) {
   if (!raw || typeof raw !== "object") return null;
   const list = (l, stamp) => (Array.isArray(l) ? l : []).filter((e) => e && str(e.text) && e.text.trim()).map((e) => ({ id: str(e.id) ? e.id : id(), text: e.text, [stamp]: time(e[stamp], Date.now()) }));
   out.drafts = list(raw.drafts, "at"); out.posts = list(raw.posts, "at");
-  if (raw.sheet && str(raw.sheet.text)) out.sheet = { text: raw.sheet.text, from: str(raw.sheet.from) ? raw.sheet.from : null, away: raw.sheet.away === true };
+  if (raw.sheet && str(raw.sheet.text)) out.sheet = { text: raw.sheet.text, from: str(raw.sheet.from) ? raw.sheet.from : null, away: raw.sheet.away === true, as: raw.sheet.away === true && ["copied", "saved", "shared"].includes(raw.sheet.as) ? raw.sheet.as : null };
   const day = (d) => str(d) && /^\d{4}-\d\d-\d\d$/.test(d);
   if (raw.challenge && day(raw.challenge.start)) out.challenge = { start: raw.challenge.start };
   out.past = (Array.isArray(raw.past) ? raw.past : []).filter((c) => c && day(c.start)).map((c) => ({ start: c.start, lights: Math.max(0, Math.min(30, c.lights | 0)) }));
@@ -50,7 +50,8 @@ export class Store extends EventTarget {
 
   get sheet() { return this.data.sheet; }
   type(text) { this.data.sheet.text = text; if (!text) this.data.sheet.from = null; this.save("sheet"); }
-  away(on) { this.data.sheet.away = on; this.save("sheet"); }
+  /** Waiting on X or not. `as` is how the page left when it left as a picture: "copied", "saved" or "shared". */
+  away(on, as = null) { this.data.sheet.away = on; this.data.sheet.as = on ? as : null; this.save("sheet"); }
 
   keep() {
     const { text, from } = this.data.sheet; if (!text.trim()) return null;
@@ -116,7 +117,7 @@ export class Store extends EventTarget {
       d[list].sort((a, b) => b.at - a.at);
     }
     if (inc.sheet.text.trim()) {
-      if (!d.sheet.text.trim()) { d.sheet = { ...inc.sheet, away: false }; added++; }
+      if (!d.sheet.text.trim()) { d.sheet = { ...inc.sheet, away: false, as: null }; added++; }
       else if (d.sheet.text !== inc.sheet.text && !d.drafts.some((x) => x.text === inc.sheet.text)) { d.drafts.unshift({ id: id(), text: inc.sheet.text, at: Date.now() }); added++; }
     }
     if (!d.challenge && inc.challenge) d.challenge = inc.challenge;

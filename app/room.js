@@ -231,10 +231,14 @@ export class Room {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  /** Where the room falls in a picture w by h. */
+  frame(w, h) {
+    const [W, H] = this.geo.size, k = Math.max(w / W, h / H);
+    return { x: (w - W * k) / 2, y: H > W ? -Math.min(H * k - h, .10 * H * k) : (h - H * k) * .72, w: W * k, h: H * k };
+  }
   /** The room as a picture, w by h, with room for `top` of paper. Returns a 2D canvas. */
   picture(w, h, top) {
-    const g = this.geo, [W, H] = g.size, k = Math.max(w / W, h / H), map = { x: (w - W * k) / 2, w: W * k, h: H * k };
-    map.y = H > W ? -Math.min(H * k - h, .10 * H * k) : (h - H * k) * .72;
+    const map = this.frame(w, h);
     const old = [this.canvas.width, this.canvas.height];
     this.canvas.width = w; this.canvas.height = h;
     this.draw({ map, view: [w, h], top });
