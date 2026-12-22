@@ -1,0 +1,13 @@
+{
+  "name": "write-only",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "npx --yes serve -l 4174 .",
+    "test:count": "node tests/count.test.mjs",
+    "test:room": "node tests/room.test.mjs",
+    "test:door": "node tests/door.test.mjs"
+  }
+}

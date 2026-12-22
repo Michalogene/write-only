@@ -1,0 +1,7 @@
+node_modules/
+studio/renders/
+__pycache__/
+*.blend
+*.blend1
+.DS_Store
+_metadata/

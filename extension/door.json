@@ -1,0 +1,18 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "redirect",
+      "redirect": {
+        "extensionPath": "/index.html"
+      }
+    },
+    "condition": {
+      "regexFilter": "^https://(www\\.|mobile\\.)?(x|twitter)\\.com(/|/(home|explore|notifications)(/[^?#]*)?)?([?#].*)?$",
+      "resourceTypes": [
+        "main_frame"
+      ]
+    }
+  }
+]

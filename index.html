@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
+<title>Write-Only</title>
+<meta name="description" content="A quiet room for writing to X without ever seeing the feed. Write one post, send it, close the tab.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0d0b0a">
+<meta name="color-scheme" content="dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Write-Only">
+<meta property="og:description" content="A quiet room for writing to X without ever seeing the feed.">
+<meta property="og:image" content="assets/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icons/32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/icons/180.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preload" href="assets/fonts/courier-prime-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/averia-serif-libre-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="app/style.css">
+<script type="module" src="app/main.js"></script>
+</head>
+<body>
+<h1 class="unseen">Write-Only</h1>
+<picture id="still" aria-hidden="true">
+  <source media="(max-aspect-ratio: 819/1000)" srcset="assets/still-tall.jpg">
+  <img src="assets/still-wide.jpg" alt="" loading="lazy">
+</picture>
+<canvas id="room" aria-hidden="true"></canvas>
+
+<div id="things">
+  <button class="thing" id="t-window" data-label="Thirty days" aria-label="Thirty days: the building across the street"></button>
+  <button class="thing" id="t-radio" data-label="Radio" aria-label="Radio: sound on or off" aria-pressed="false"></button>
+  <button class="thing" id="t-lamp" data-label="Lamp" aria-label="Lamp: on or off" aria-pressed="true"></button>
+  <button class="thing" id="t-cat" data-label="Cat" aria-label="The cat"></button>
+  <button class="thing" id="t-drafts" data-label="Drafts" tabindex="-1" aria-hidden="true"></button>
+  <button class="thing" id="t-posts" data-label="Posted" tabindex="-1" aria-hidden="true"></button>
+</div>
+
+<main id="machine">
+  <div id="slot">
+    <div id="sheet">
+      <div id="ink" aria-hidden="true"></div>
+      <textarea id="text" aria-label="Your post" aria-describedby="count" rows="1" spellcheck="false" autocapitalize="sentences" autocomplete="off" enterkeyhint="enter"></textarea>
+    </div>
+  </div>
+  <button id="keep" class="slab"><span>Keep</span></button>
+  <output id="count" class="slab" aria-live="off">280</output>
+  <button id="post" class="slab"><span>Post</span></button>
+</main>
+
+<nav id="nav">
+  <div><button data-open="drafts">Drafts<i id="n-drafts"></i></button><button data-open="posts">Posted<i id="n-posts"></i></button></div>
+  <div><button data-open="thirty" id="day" hidden></button><button data-open="settings">Room</button></div>
+</nav>
+<p id="note" role="status"></p>
+
+<dialog id="drafts" aria-labelledby="h-drafts">
+  <header><h2 id="h-drafts">Drafts</h2><button class="back">Back to the page</button></header>
+  <ul class="slips"></ul>
+</dialog>
+
+<dialog id="posts" aria-labelledby="h-posts">
+  <header><h2 id="h-posts">Posted</h2><button class="back">Back to the page</button></header>
+  <ul class="slips"></ul>
+</dialog>
+
+<dialog id="thirty" aria-labelledby="h-thirty">
+  <header><h2 id="h-thirty">Thirty days</h2><button class="back">Back to the page</button></header>
+  <div class="across">
+    <div class="facade"><ol id="cells" aria-label="Thirty windows, one for each day"></ol></div>
+    <div class="told">
+      <p id="told"></p>
+      <p id="that-day" aria-live="polite"></p>
+      <p class="acts"><button id="begin">Begin today</button><button id="save-building" hidden>Save a picture</button><button id="leave" hidden>Stop here</button></p>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="settings" aria-labelledby="h-room">
+  <header><h2 id="h-room">Room</h2><button class="back">Back to the page</button></header>
+  <div class="card">
+    <fieldset id="moods"><legend>Outside</legend>
+      <label><input type="radio" name="mood" value="rain"><span>Rain</span></label>
+      <label><input type="radio" name="mood" value="snow"><span>Snow</span></label>
+      <label><input type="radio" name="mood" value="morning"><span>Morning</span></label>
+    </fieldset>
+    <fieldset><legend>Inside</legend>
+      <label><input type="checkbox" id="s-lamp"><span>Lamp</span></label>
+      <label><input type="checkbox" id="s-sound"><span>Radio</span></label>
+    </fieldset>
+    <fieldset id="door" hidden><legend>The feed</legend>
+      <label><input type="checkbox" id="s-door"><span>Keep it closed</span></label>
+      <p>Home, Explore and Notifications bring you here instead.</p>
+    </fieldset>
+    <section><h3>Your pages</h3>
+      <p>They live in this browser and nowhere else. Save a copy now and then.</p>
+      <p class="acts"><button id="export">Save a copy</button><button id="import">Bring one back</button><input type="file" id="file" accept=".json,application/json" hidden></p>
+    </section>
+    <section class="small">
+      <p id="keys-hint"><kbd id="mod">Ctrl</kbd> <kbd>Enter</kbd> posts. <kbd class="mod">Ctrl</kbd> <kbd>S</kbd> keeps a draft.</p>
+      <p>After an idea by <a href="https://x.com/awdii_/status/2134777119599477175" target="_blank" rel="noopener noreferrer">@awdii_</a>.<span id="source" hidden> <a target="_blank" rel="noopener noreferrer">Source, and the extension that closes the feed</a>.</span></p>
+    </section>
+  </div>
+</dialog>
+<noscript><p id="noscript">The room needs JavaScript to turn the lights on.</p></noscript>
+</body>
+</html>
