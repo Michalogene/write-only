@@ -39,11 +39,13 @@ def save(im, name, q, **k):
 
 def rgba(rgb, a): return Image.merge("RGBA", [*u8(rgb).split(), u8(a)])
 
+def keys(L, light):                                  # one above the other: the even rows down, the odd ones, all
+    return save(u8(code(np.vstack([load(f"{L}_keys{i}_{light}")[..., :3] for i in (0, 1, 2)]))), f"{L}-keys-{light}", Q - 4)
+
 def job(L, what, light, geo):
     a = load(f"{L}_{what}_{light}"); H, W = a.shape[:2]; n = f"{L}-{what}-{light}"
     if what == "room":
         rgb, al = straight(a); return save(rgba(rgb, al), n, Q, exact=True)
-    if what == "keys": return save(u8(code(a[..., :3])), n, Q - 4)
     ys, xs = np.where(a[..., 3] > .01); pad = 24 if what == "cat" else 2
     x0, x1, y0, y1 = max(0, xs.min() - pad), min(W, xs.max() + pad), max(0, ys.min() - pad), min(H, ys.max() + pad)
     geo["boxes"][what] = [x0 / W, y0 / H, x1 / W, y1 / H]
@@ -51,20 +53,47 @@ def job(L, what, light, geo):
     if what == "paper": im = im.resize((im.width * 2 // 3, im.height * 2 // 3), Image.LANCZOS)
     return save(im, n, Q, exact=True)
 
-def street(L, what):
-    a = load(f"{L}_street_{what}")[..., :3]
-    if what == "windows":                            # wet air: every lit window carries a little halo
-        im = [Image.fromarray(a[..., i]) for i in range(3)]; W, H = im[0].size
-        def soft(i, r): return np.asarray(i.resize((max(1, W // r), max(1, H // r)), Image.BOX).resize((W, H), Image.BICUBIC))
-        for r, k in ((6, .16), (20, .10), (60, .07)): a = a + k * np.dstack([soft(i, r) for i in im])
-    return save(u8(code(a)), f"{L}-street-{what}", Q - 8)
+def halo(a, *rings):                                 # wet air: whatever is lit carries a little of it around
+    im = [Image.fromarray(a[..., i]) for i in range(3)]; W, H = im[0].size
+    soft = lambda i, r: np.asarray(i.resize((max(1, W // r), max(1, H // r)), Image.BOX).resize((W, H), Image.BICUBIC))
+    return sum(k * np.dstack([soft(i, r) for i in im]) for r, k in rings)
 
-GEO = {}
+def sash(L, light, geo):
+    """The two leaves, and under them the latch on its own: it turns before they move."""
+    a, b = load(f"{L}_sash_{light}"), load(f"{L}_latch_{light}"); H, W = a.shape[:2]
+    ys, xs = np.where(a[..., 3] > .01); x0, x1, y1 = max(0, xs.min() - 3), min(W, xs.max() + 4), min(H, ys.max() + 4)
+    px, py = geo["window"]["latch"]; r = round(geo["window"]["arm"] * 1.15 / geo["view"][0] * W); cx, cy = round(px * W), round(py * H)      # a square around its pin
+    h = y1 + 2 * r + 4; out = np.zeros((h, x1 - x0, 4), np.float32); out[:y1] = a[:y1, x0:x1]; out[y1+4:, :2*r] = b[cy-r:cy+r, cx-r:cx+r]
+    geo["boxes"]["sash"] = [x0 / W, 0, x1 / W, y1 / H]; geo["window"]["leaf"] = y1 / h; geo["window"]["arms"] = [0, (y1 + 4) / h, 2 * r / (x1 - x0), 1]; geo["window"]["pin"] = [cx / W, cy / H, r / W, r / H]
+    rgb, al = straight(out); im = rgba(rgb, al); return save(im, f"{L}-sash-{light}", Q - 4, exact=True)
+
+def depth(L):                                         # 1 / metres, 0 where there is nothing
+    a = load(f"{L}_depth"); d = np.where(a[..., 3] > .5, a[..., 0], 0); H, W = d.shape; k = 2 if L == "wide" else 1
+    im = u8(d[::k, ::k] / 2); return save(Image.merge("RGB", [im] * 3), f"{L}-depth", 90)
+
+def city(L, layer, sky):
+    a = load(f"{L}_{layer}_{sky}"); n = f"{L}-{layer}-{sky}"
+    if sky == "thirty": a = a[..., :3]; a = a + halo(a, (6, .16), (20, .10), (60, .07)); return save(u8(code(a)), n, Q - 6)
+    if layer == "back": return save(u8(code(a[..., :3])), n, Q - 8)
+    rgb, al = straight(a); return save(rgba(rgb, al), n, Q - (4 if layer == "hero" else 12), exact=True)
+
+OUTJS = os.path.join(DST, "../../app/geometry.js") if len(sys.argv) < 5 else sys.argv[4]
+GEO = {}                                             # what wasn't rendered this time stays as it was
+if os.path.exists(OUTJS): GEO = json.loads(open(OUTJS, encoding="utf8").read().split("GEO = ", 1)[1].rstrip().rstrip(";"))
+has = lambda n: os.path.exists(os.path.join(SRC, n + ".exr"))
+TOWN = [(l, k) for l in ("back", "mid", "hero", "front") for k in ("night", "snow", "morning")] + [("hero", "thirty")]
 for L in ("wide", "tall"):
-    geo = json.load(open(os.path.join(SRC, L + ".json"))); geo["boxes"] = {}
-    todo = [(w, l) for w in ("room", "cat", "paper", "keys") for l in ("lamp", "night", "morning") if os.path.exists(os.path.join(SRC, f"{L}_{w}_{l}.exr"))]
+    if has(f"{L}_hero_night"):
+        with ThreadPoolExecutor(5) as ex:
+            for f in [ex.submit(city, L, *t) for t in TOWN if has(f"{L}_{t[0]}_{t[1]}")]: print("%-22s %4d KB" % f.result())
+        if L in GEO:
+            new = json.load(open(os.path.join(SRC, L + ".json"))); GEO[L].pop("margin", None)
+            for k in ("city", "near", "thirty"): GEO[L][k] = json.loads(json.dumps(new[k]), parse_float=lambda v: round(float(v), 5))
+    if not has(f"{L}_room_lamp") and not has(f"{L}_sash_lamp") and not has(f"{L}_keys0_lamp"): continue
+    geo = json.load(open(os.path.join(SRC, L + ".json"))); old = GEO.get(L, {}); geo = {**old, **geo, "boxes": {**old.get("boxes", {}), **geo["boxes"]}}
+    todo = [(w, l) for w in ("room", "cat", "paper") for l in ("lamp", "night", "morning") if os.path.exists(os.path.join(SRC, f"{L}_{w}_{l}.exr"))]
     with ThreadPoolExecutor(6) as ex:
-        a = [ex.submit(job, L, w, l, geo) for w, l in todo] + [ex.submit(street, L, w) for w in ("night", "snow", "windows", "thirty", "morning")]
+        a = [ex.submit(job, L, w, l, geo) for w, l in todo] + [ex.submit(keys, L, l) for l in ("lamp", "night", "morning") if has(f"{L}_keys0_{l}")] + [ex.submit(sash, L, l, geo) for l in ("lamp", "night", "morning") if has(f"{L}_sash_{l}")] + ([ex.submit(depth, L)] if has(f"{L}_depth") else [])
         for f in a: print("%-22s %4d KB" % f.result())
     GEO[L] = json.loads(json.dumps(geo, default=float), parse_float=lambda v: round(float(v), 5))
 if os.path.exists(os.path.join(SRC, "front.json")):      # the building, dark and lit, already exposed
@@ -72,9 +101,7 @@ if os.path.exists(os.path.join(SRC, "front.json")):      # the building, dark an
     def film(x):
         x = np.maximum(x, 0); f = lambda v: np.clip((v * (2.51 * v + .03)) / (v * (2.43 * v + .59) + .14), 0, 1); pk = x.max(-1, keepdims=True) + 1e-5
         return (f(x) * .5 + x / pk * f(pk) * .5) ** (1 / 2.2)
-    base = load("front_street_night")[..., :3]; t = load("front_street_thirty")[..., :3]; c = load("front_street_windows")[..., :3]
-    ch = [Image.fromarray(t[..., i]) for i in range(3)]; W, H = ch[0].size
-    halo = sum(k * np.dstack([np.asarray(i.resize((W // r, H // r), Image.BOX).resize((W, H), Image.BICUBIC)) for i in ch]) for r, k in ((6, .20), (22, .12)))
-    print(*save(u8(film(base + c)), "front-dark", 86)); print(*save(u8(film(base + c + t * .62 + halo * .8)), "front-lit", 86))
-with open(os.path.join(DST, "../../app/geometry.js") if len(sys.argv) < 5 else sys.argv[4], "w", encoding="utf8", newline="\n") as f:
+    base = load("front_hero_night")[..., :3]; t = load("front_hero_thirty")[..., :3]
+    print(*save(u8(film(base)), "front-dark", 86)); print(*save(u8(film(base + t * .9 + halo(t, (6, .20), (22, .12)))), "front-lit", 86))
+with open(OUTJS, "w", encoding="utf8", newline="\n") as f:
     f.write("// Where everything is, as fractions of each painting. Written by studio/encode.py\nexport const GEO = " + json.dumps(GEO, separators=(",", ":")) + ";\n")

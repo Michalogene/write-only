@@ -91,10 +91,11 @@ const picturing = async (s) => {
   await p.evaluate(() => { window.copies = []; Clipboard.prototype.write = async ([item]) => { const b = await item.getType("image/png"), i = await createImageBitmap(b); copies.push([b.type, i.width, i.height].join(" ")); }; });
   await p.click("#t-window", { position: { x: 5, y: 5 } }); await p.click("#begin"); await p.keyboard.press("Escape"); await p.fill("#text", "Said as a picture.");
   const [x] = await Promise.all([c.waitForEvent("page"), p.click("#as-picture")]); await x.waitForURL(/x\.com/);
-  ok("picture: copied", await p.evaluate(() => window.copies.join()), "image/png 1600 900"); ok("picture: X opens empty", await p.evaluate(() => new URL(new URL(window.asked.url).searchParams.get("to")).href), "https://x.com/intent/tweet#write-only-lamp");
+  ok("picture: copied", await p.evaluate(() => window.copies.join()), "image/png 1600 900"); ok("picture: X opens empty", await p.evaluate(() => new URL(new URL(window.asked.url).searchParams.get("to")).href), "https://x.com/intent/tweet#write-only-lamp-picture");
   ok("picture: told to paste", await s.says("The picture is copied. Paste it in X with Ctrl+V")); await x.waitForSelector("[contenteditable]", { state: "attached" }); await x.waitForTimeout(500);
   ok("picture: only the composer", [await worn(x), await sees(x, "main h1"), await sees(x, "[contenteditable]")].join(), "lamp,false,true"); ok("picture: nothing pasted or pressed for you", [await x.textContent("[contenteditable]"), s.presses.length].join(), ",0");
-  await x.focus("[contenteditable]"); await x.keyboard.press("Control+v"); await s.press(x); ok("picture: closes by itself", await s.shut(x)); ok("picture: your press, once", s.presses.length, 1);
+  const hint = () => x.evaluate(() => document.documentElement.dataset.writeOnlyHint || ""); ok("picture: says what is left, in X\u2019s window", await hint(), "One thing left: press Ctrl+V to add your picture."); if (process.env.SHOTS) await x.screenshot({ path: join(process.env.SHOTS, "x-hint.png") });
+  await x.focus("[contenteditable]"); await x.keyboard.press("Control+v"); await x.waitForTimeout(100); ok("picture: then says no more", await hint(), ""); await s.press(x); ok("picture: closes by itself", await s.shut(x)); ok("picture: your press, once", s.presses.length, 1);
   ok("picture: told", await s.says("It\u2019s out.")); ok("picture: counted", (await s.posts())[0], "Said as a picture."); ok("day: offered", await p.textContent("#note button"), "Save Day 1 of 30");
   const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#note button")]); ok("day: the building", /^thirty-days-.*\.jpg$/.test(dl.suggestedFilename())); ok("picturing: no errors", s.errors.join(), ""); return s;
 };

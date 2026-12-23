@@ -9,3 +9,5 @@ html[data-write-only] :is([data-composer], [role="dialog"], [role="alertdialog"]
 html[data-write-only] [data-testid="mask"] { visibility: hidden; }
 html[data-write-only]::before { content: attr(data-write-only-says); position: fixed; inset: 0; display: grid; place-items: center; font: 21px/1.4 Averia, Georgia, serif; color: #f0dcb6; text-shadow: 0 0 2px #000a, 0 1px 12px #000; pointer-events: none; }
 html[data-write-only="morning"]::before { color: #1f211d; text-shadow: 0 0 4px #f3e8d5, 0 0 14px #f3e8d5; }
+/* what is left for you to do, over whatever X shows */
+html[data-write-only-hint]::after { content: attr(data-write-only-hint); position: fixed; z-index: 2147483647; left: 50%; bottom: 28px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 40px); padding: 12px 20px; font: 19px/1.35 Averia, Georgia, serif; text-align: center; color: #211812; background: #e6d0a4; box-shadow: 0 10px 26px -8px #000a; pointer-events: none; visibility: visible; }

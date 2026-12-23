@@ -247,18 +247,18 @@ box("floor", (4, 5, .1), (0, -1, -.75), M["shelf"], 0)
 box("sill", (1.28, .20, .026), (0, WY - .055, SILL - .013), M["frame"], .005)
 box("sill_lip", (1.24, .03, .034), (0, WY - .13, SILL - .032), M["frame"], .004)
 FY = WY + .07
+SASH, LATCH = [], []                              # what swings open, and what you turn first: painted on their own
 def bar(x0, x1, z0, z1, d=.045, y=FY, b=.004):
-    box("bar", (x1 - x0, d, z1 - z0), ((x0+x1)/2, y, (z0+z1)/2), M["frame"], b)
+    return box("bar", (x1 - x0, d, z1 - z0), ((x0+x1)/2, y, (z0+z1)/2), M["frame"], b)
 bar(-.60, -.555, SILL, 1.05, .07); bar(.555, .60, SILL, 1.05, .07); bar(-.60, .60, SILL - .01, SILL + .034, .07)
 MULL = .0 if not TALL else -.052
-bar(MULL - .024, MULL + .024, SILL, 1.05, .062)
+SASH.append(bar(MULL - .024, MULL + .024, SILL + .03, 1.045, .062))
 for a, b_ in ((-.555, MULL - .024), (MULL + .024, .555)):       # sashes
-    bar(a, a + .02, SILL + .03, 1.04, .04); bar(b_ - .02, b_, SILL + .03, 1.04, .04); bar(a, b_, SILL + .03, SILL + .056, .04)
     mid = (a + b_) / 2
-    bar(mid - .0065, mid + .0065, SILL + .05, 1.04, .026)
-    bar(a, b_, .405, .418, .026)
-lathe("catch", [(0, 0), (.007, 0), (.007, .004), (.004, .008), (.009, .016), (.009, .022), (0, .026)], M["brass"], 32, (MULL + .004, FY - .03, .24), (math.radians(90), 0, 0))
-box("catch_arm", (.009, .008, .052), (MULL + .004, FY - .056, .222), M["brass"], .003)
+    SASH += [bar(a, a + .02, SILL + .03, 1.04, .04), bar(b_ - .02, b_, SILL + .03, 1.04, .04), bar(a, b_, SILL + .03, SILL + .056, .04), bar(a, b_, 1.022, 1.045, .04),
+             bar(mid - .0065, mid + .0065, SILL + .05, 1.04, .026), bar(a, b_, .405, .418, .026)]
+SASH.append(lathe("catch", [(0, 0), (.007, 0), (.007, .004), (.004, .008), (.009, .016), (.009, .022), (0, .026)], M["brass"], 32, (MULL + .004, FY - .03, .24), (math.radians(90), 0, 0)))
+LATCH.append(box("catch_arm", (.009, .008, .052), (MULL + .004, FY - .056, .222), M["brass"], .003))
 
 # curtains: gathered linen, never quite symmetrical
 def curtain(x0, x1, seed):
@@ -301,7 +301,7 @@ def slab(name, x, w, mat, t=.47, h=.027):
     box(name + "_well", (w + .006, h + .006, .003), (x, y, z), M["bed"], .0045, (tilt, 0, 0), 5)
     y, z = on_cover(t, .0052)
     o = box(name, (w, h, .009), (x, y, z), mat, .0036, (tilt, 0, 0), 6)
-    KEYS.append((o, Vector((0, math.sin(tilt), -math.cos(tilt))) * .0024)); FUNC[name] = (o, w, h)
+    KEYS.append((o, Vector((0, math.sin(tilt), -math.cos(tilt))) * .0024, 0)); FUNC[name] = (o, w, h)
 slab("keep", -.0895, .078, M["ivory"]); slab("post", .0895, .078, M["red"])
 y, z = on_cover(.47, .0006)
 box("window_ring", (.074, .031, .0045), (0, y, z), M["chrome"], .0042, (tilt, 0, 0), 5)
@@ -314,27 +314,27 @@ for x in (-.146, .146):
 KEYMAP = {}
 rows = ["1234567890", "QWERTYUIOP", "ASDFGHJKL;", "ZXCVBNM,.?"]
 STEP, R, LEAN = .0252, .0102, .50
-def key(ch, x, y):
+def key(ch, x, y, row):
     z = slope(y)
     prof = [(0, .0166), (R * .72, .0168), (R * .90, .0176), (R * .93, .0176)]
     cap = lathe("key_" + ch, prof + [(R * .93, .014)], M["ivory"], 48, (x, y, z), (LEAN, 0, 0))
     ring = lathe("ring_" + ch, [(R*.92, .0140), (R*.92, .0181), (R*.965, .0187), (R, .0181), (R, .0140), (R*.5, .0128), (R*.2, .012), (R*.2, -.006)], M["chrome"], 48, (x, y, z), (LEAN, 0, 0))
     off = Euler((LEAN, 0, 0)).to_matrix() @ Vector((0, 0, .01705))
     tx = label("t_" + ch, ch, .0108, (x + off.x, y + off.y, z + off.z), (LEAN, 0, 0), M["ink"])
-    for o in (cap, ring, tx): KEYS.append((o, Vector((0, 0, -.0028))))
+    for o in (cap, ring, tx): KEYS.append((o, Vector((0, 0, -.0028)), row % 2))
     KEYMAP[ch] = Vector((x, y, z)) + off
 for r, row in enumerate(rows):
     yy = -.1155 - r * .0232
-    x0 = -(len(row) - 1) * STEP / 2 + [-.0060, .0010, .0060, .0120][r] - .004
+    x0 = -(len(row) - 1) * STEP / 2 + [-.0060, .0010, .0060, .0090][r] - .004
     for i, ch in enumerate(row):
-        key(ch, x0 + i * STEP, yy)
+        key(ch, x0 + i * STEP, yy, r)
 sy = -.1155 - 4 * .0232 + .0010
-for name, word, x, r_ in [("Tab", "tab", -.1405, 1), ("CapsLock", "lock", -.1405, 2), ("Shift", "shift", -.1405, 3), ("Backspace", "back", .1405, 1), ("Enter", "ret", .1405, 2), ("ShiftR", "shift", .1405, 3)]:
-    n0 = len(KEYS); key(name, x, -.1155 - r_ * .0232)
+for name, word, x, r_ in [("Tab", "tab", -.1405, 1), ("CapsLock", "lock", -.1405, 2), ("Shift", "shift", -.1405, 3), ("Backspace", "back", .1405, 1), ("Enter", "ret", .1405, 2), ("ShiftR", "shift", .1420, 3)]:
+    n0 = len(KEYS); key(name, x, -.1155 - r_ * .0232, r_)
     KEYS[n0][0].data.materials[0] = M["ink"]
     t = KEYS[n0 + 2][0]; t.data.body = word; t.data.size = .0056; t.data.materials[0] = M["ink_on"]
 space = box("space", (.150, .0125, .007), (.004, sy, slope(sy) + .0135), M["ivory"], .0033, (.10, 0, 0), 6)
-KEYS.append((space, Vector((0, 0, -.0026)))); KEYMAP[" "] = Vector((.004, sy, slope(sy) + .017))
+KEYS.append((space, Vector((0, 0, -.0026)), 0)); KEYMAP[" "] = Vector((.004, sy, slope(sy) + .017))
 
 PZ, PR = .1130, .0155                              # platen
 rot90 = (0, math.radians(90), 0)
@@ -619,8 +619,8 @@ area("morning_fill", MORN, (.2, -1.8, 1.3), (0, .1, .1), (2.4, 1.8), 13, (1, .92
 
 # ------------------------------------------------------------------- camera
 
-W, H = (2400, 1350) if not TALL else (1170, 2340)
-view_w = .800 if not TALL else .300                    # metres across the frame, at the sheet
+W, H = (3200, 1350) if not TALL else (1170, 2340)       # wide enough that a browser window never has to cut the height
+view_w = .800 * 4 / 3 if not TALL else .300                    # metres across the frame, at the sheet
 platen_at = .625 if not TALL else .600                 # where the sheet meets the machine, from the top
 CAM = Vector((0, -.95, .288))
 cd = bpy.data.cameras.new("cam"); cam = link(bpy.data.objects.new("cam", cd)); scene.camera = cam
@@ -659,6 +659,7 @@ def quad(name):                                        # screen corners of a sla
     return [project(mw @ Vector((sx * w_ / 2, sy_ * h_ / 2, .0016 if name == "count" else .0045))) for sx, sy_ in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
 
 bpy.context.view_layer.update()
+KEYBOX = (.3125, .64, .6875, 1) if not TALL else (0, .60, 1, 1)     # the part of the painting with the keys in it
 geo = {
     "size": [W, H], "horizon": horizon, "view": [view_w / .95, view_h / .95],
     "paper": {"left": project((-PW, -.004, .2))[0], "right": project((PW, -.004, .2))[0], "base": project((0, -.0085, BAILZ + .006))[1]},
@@ -671,27 +672,43 @@ geo = {
     "tail": [project(cat.matrix_world @ Vector(tail_c[i])) for i in (3, 5, 7)],
     "mug": [project((.262, .075, .083)), project((.365, .075, 0))] if not TALL else [project((.088, .165, .083)), project((.195, .165, 0))],
     "radio": None if TALL else [project((-.42, .37, .13)), project((-.21, .37, 0))],
-    "sky": SILL,
+    "sky": SILL, "boxes": {"keys": KEYBOX},
+    # the window, from the eye: how far away it is, its two hinges and where the leaves meet, foot and head, and the pin the latch turns on
+    "window": {"eye": [CAM.x, CAM.y, CAM.z], "z": FY - CAM.y, "hinges": [-.555, .555], "meet": MULL + .024, "foot": SILL + .03 - CAM.z, "head": 1.045 - CAM.z, "latch": project((MULL + .004, FY - .056, .24)), "arm": .040 / (FY - .056 - CAM.y)},
+    "stand": {"cat": cy - CAM.y, "paper": -.004 - CAM.y, "wall": WY - CAM.y},
 }
 json.dump(geo, open(os.path.join(OUT, f"{LAYOUT}.json"), "w"), indent=1)
 
 GROUPS = {"lamp": LAMP, "night": NIGHT, "morning": MORN}
 everything = [o for o in scene.objects if o.type in {"MESH", "CURVE", "FONT"}]
-skip = set(CAT) | set(PAPER)
+skip = set(CAT) | set(PAPER); leaves = set(SASH) | set(LATCH)
+
+def depth():                                          # how far everything is, as 1 / metres: lets the page walk into the room
+    m = bpy.data.materials.new("depth"); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+    cam_, dv, em, out = (nt.nodes.new(k) for k in ("ShaderNodeCameraData", "ShaderNodeMath", "ShaderNodeEmission", "ShaderNodeOutputMaterial"))
+    dv.operation = "DIVIDE"; dv.inputs[0].default_value = 1; nt.links.new(cam_.outputs["View Z Depth"], dv.inputs[1]); nt.links.new(dv.outputs[0], em.inputs["Strength"]); nt.links.new(em.outputs[0], out.inputs[0])
+    lay = bpy.context.view_layer; lay.material_override = m; cd.dof.use_dof = False; cy_.use_denoising = False; old = cy_.samples; cy_.samples = 1; cy_.use_adaptive_sampling = False
+    for o in everything: o.is_holdout = False; o.visible_camera = o not in skip | leaves
+    pf, r.filter_size = r.filter_size, .01
+    r.use_border = False; r.filepath = os.path.join(OUT, f"{LAYOUT}_depth.exr"); bpy.ops.render.render(write_still=True); print("PLATE depth done", flush=True)
+    lay.material_override = None; cd.dof.use_dof = True; cy_.use_denoising = True; cy_.samples = old; cy_.use_adaptive_sampling = True; r.filter_size = pf
 
 for plate in (p for p in PLATES if p != "none"):         # "none" only writes the geometry
+    if plate == "depth": depth(); continue
     what, light = plate.split("_")
+    odd = int(what[4]) if what.startswith("keys") else None      # keys0: rows 0, 2, the bar and the two big buttons. keys1: rows 1, 3. keys2: everything
+    if odd is not None: what = "keys"
     for g, objs in GROUPS.items():
         for o in objs: o.hide_render = not (g == light or light == "all")
     for o in everything:
         o.is_holdout = False; o.visible_camera = True
     r.use_border = r.use_crop_to_border = False
-    show = {"room": set(everything) - skip, "keys": set(everything) - skip, "cat": set(CAT), "paper": set(PAPER), "all": set(everything)}[what]
+    show = {"room": set(everything) - skip - leaves, "keys": set(everything) - skip, "sash": set(SASH), "latch": set(LATCH), "cat": set(CAT), "paper": set(PAPER), "all": set(everything)}[what]
     for o in everything:
         if o in show: continue
-        if o in skip: o.visible_camera = False       # still casts its shadow
+        if o in skip | leaves or what in ("sash", "latch"): o.visible_camera = False       # still casts its shadow
         else: o.is_holdout = True
-    if what in ("room", "keys", "cat", "all"):          # the sheet stands low while the room is painted
+    if what in ("room", "keys", "cat", "sash", "latch", "all"):          # the sheet stands low while the room is painted
         sheet.scale = (1, 1, 1)
         for vtx, src in zip(sheet.data.vertices, v_src if "v_src" in globals() else []): vtx.co.z = min(src, .215)
     if "v_src" not in globals():
@@ -702,11 +719,11 @@ for plate in (p for p in PLATES if p != "none"):         # "none" only writes th
         for q, src in zip(sheet.data.vertices, v_src): q.co.z = src
     sheet.data.update()
     moved = []
-    if what == "keys":
-        for o, d in KEYS: o.location = o.location + d; moved.append((o, d))
+    if odd is not None:                             # every other row goes down, so a key never drags its neighbours along
+        for o, d in ((o, d) for o, d, n in KEYS if odd in (n, 2)): o.location = o.location + d; moved.append((o, d))
         r.use_border = r.use_crop_to_border = True
-        r.border_min_x, r.border_max_x = (.25, .75) if not TALL else (0, 1)
-        r.border_min_y, r.border_max_y = (0, 1 - .64) if not TALL else (0, 1 - .60)
+        r.border_min_x, r.border_max_x = KEYBOX[0], KEYBOX[2]
+        r.border_min_y, r.border_max_y = 1 - KEYBOX[3], 1 - KEYBOX[1]
     r.filepath = os.path.join(OUT, f"{LAYOUT}_{plate}.exr")
     bpy.ops.render.render(write_still=True)
     for o, d in moved: o.location = o.location - d

@@ -1,23 +1,26 @@
 // Everything lives in this browser, under one key. No server ever hears about it.
 const KEY = "write-only";
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const blank = () => ({ v: 1, sheet: { text: "", from: null, away: false }, drafts: [], posts: [], challenge: null, past: [], prefs: { mood: "rain", lamp: true, sound: false } });
+const blank = () => ({ v: 1, sheet: { text: "", from: null, away: false }, drafts: [], posts: [], challenge: null, past: [], prefs: { mood: "rain", lamp: true, sound: false, premium: false } });
 
 const str = (x) => typeof x === "string";
+const photo = (x) => (str(x) && /^[a-z0-9]{6,20}$/.test(x) ? x : null);                 // the name of one in photos.js
+/** Is there anything on this page? */
+export const has = (e) => !!(e.text.trim() || e.photo);
 const time = (x, or) => (Number.isFinite(x) && x > 0 ? x : or);
 
 /** Accept only what we recognise, whatever the file claims to be. */
 function tidy(raw) {
   const out = blank();
   if (!raw || typeof raw !== "object") return null;
-  const list = (l, stamp) => (Array.isArray(l) ? l : []).filter((e) => e && str(e.text) && e.text.trim()).map((e) => ({ id: str(e.id) ? e.id : id(), text: e.text, [stamp]: time(e[stamp], Date.now()) }));
+  const list = (l, stamp) => (Array.isArray(l) ? l : []).filter((e) => e && str(e.text) && (e.text.trim() || photo(e.photo))).map((e) => ({ id: str(e.id) ? e.id : id(), text: e.text, ...(photo(e.photo) && { photo: e.photo }), [stamp]: time(e[stamp], Date.now()) }));
   out.drafts = list(raw.drafts, "at"); out.posts = list(raw.posts, "at");
-  if (raw.sheet && str(raw.sheet.text)) out.sheet = { text: raw.sheet.text, from: str(raw.sheet.from) ? raw.sheet.from : null, away: raw.sheet.away === true, as: raw.sheet.away === true && ["copied", "saved", "shared"].includes(raw.sheet.as) ? raw.sheet.as : null };
+  if (raw.sheet && str(raw.sheet.text)) out.sheet = { text: raw.sheet.text, photo: photo(raw.sheet.photo), from: str(raw.sheet.from) ? raw.sheet.from : null, away: raw.sheet.away === true, as: raw.sheet.away === true && ["copied", "saved", "shared", "words"].includes(raw.sheet.as) ? raw.sheet.as : null };
   const day = (d) => str(d) && /^\d{4}-\d\d-\d\d$/.test(d);
   if (raw.challenge && day(raw.challenge.start)) out.challenge = { start: raw.challenge.start };
   out.past = (Array.isArray(raw.past) ? raw.past : []).filter((c) => c && day(c.start)).map((c) => ({ start: c.start, lights: Math.max(0, Math.min(30, c.lights | 0)) }));
   const p = raw.prefs || {};
-  out.prefs = { mood: ["rain", "snow", "morning"].includes(p.mood) ? p.mood : "rain", lamp: p.lamp !== false, sound: p.sound === true };
+  out.prefs = { mood: ["rain", "snow", "morning"].includes(p.mood) ? p.mood : "rain", lamp: p.lamp !== false, sound: p.sound === true, premium: p.premium === true };
   return out;
 }
 
@@ -50,12 +53,14 @@ export class Store extends EventTarget {
 
   get sheet() { return this.data.sheet; }
   type(text) { this.data.sheet.text = text; if (!text) this.data.sheet.from = null; this.save("sheet"); }
-  /** Waiting on X or not. `as` is how the page left when it left as a picture: "copied", "saved" or "shared". */
+  photo(name) { this.data.sheet.photo = name; if (name) this.settle(); this.save("sheet"); }
+  /** Waiting on X or not. `as` is how a page left when it was more than a link could carry: its picture "copied",
+      "saved" or "shared", or its "words" copied. */
   away(on, as = null) { this.data.sheet.away = on; this.data.sheet.as = on ? as : null; this.save("sheet"); }
 
   keep() {
-    const { text, from } = this.data.sheet; if (!text.trim()) return null;
-    const old = from && this.data.drafts.find((d) => d.id === from), d = { id: old ? from : id(), text, at: Date.now() };
+    const { text, from, photo } = this.data.sheet; if (!has(this.data.sheet)) return null;
+    const old = from && this.data.drafts.find((d) => d.id === from), d = { id: old ? from : id(), text, ...(photo && { photo }), at: Date.now() };
     this.data.drafts = [d, ...this.data.drafts.filter((x) => x !== old)];
     this.data.sheet = { text: "", from: null, away: false }; this.settle(); this.save("drafts"); return d;
   }
@@ -63,12 +68,12 @@ export class Store extends EventTarget {
   take(draftId) {
     const d = this.data.drafts.find((x) => x.id === draftId); if (!d) return;
     if (this.data.sheet.from !== d.id) this.keep();
-    this.data.sheet = { text: d.text, from: d.id, away: false }; this.save("drafts");
+    this.data.sheet = { text: d.text, photo: d.photo || null, from: d.id, away: false }; this.save("drafts");
   }
   fresh(text) { this.keep(); this.data.sheet = { text, from: null, away: false }; this.save("drafts"); }
   sent() {
-    const { text, from } = this.data.sheet; if (!text.trim()) return null;
-    const p = { id: id(), text, at: Date.now() };
+    const { text, from, photo } = this.data.sheet; if (!has(this.data.sheet)) return null;
+    const p = { id: id(), text, ...(photo && { photo }), at: Date.now() };
     this.data.posts.unshift(p); this.data.drafts = this.data.drafts.filter((d) => d.id !== from);
     this.data.sheet = { text: "", from: null, away: false }; this.settle(); this.save("posts"); return p;
   }
@@ -100,6 +105,9 @@ export class Store extends EventTarget {
   /** 0 to 29 while it runs, 30 or more once it is over, null if it never began. */
   today() { return this.data.challenge ? Math.max(0, daysBetween(this.data.challenge.start, dayKey())) : null; }
 
+  /** The photos still on a page. */
+  photos() { return new Set([this.data.sheet, ...this.data.drafts].map((e) => e.photo).filter(Boolean)); }
+
   // ---- copies
   export() { return JSON.stringify({ app: "write-only", saved: new Date().toISOString(), ...this.data }, null, 2); }
   /** Merge a copy in. Nothing already here is ever removed. */
@@ -116,9 +124,9 @@ export class Store extends EventTarget {
       }
       d[list].sort((a, b) => b.at - a.at);
     }
-    if (inc.sheet.text.trim()) {
-      if (!d.sheet.text.trim()) { d.sheet = { ...inc.sheet, away: false, as: null }; added++; }
-      else if (d.sheet.text !== inc.sheet.text && !d.drafts.some((x) => x.text === inc.sheet.text)) { d.drafts.unshift({ id: id(), text: inc.sheet.text, at: Date.now() }); added++; }
+    if (has(inc.sheet)) {
+      if (!has(d.sheet)) { d.sheet = { ...inc.sheet, away: false, as: null }; added++; }
+      else if (inc.sheet.text.trim() && d.sheet.text !== inc.sheet.text && !d.drafts.some((x) => x.text === inc.sheet.text)) { d.drafts.unshift({ id: id(), text: inc.sheet.text, ...(inc.sheet.photo && { photo: inc.sheet.photo }), at: Date.now() }); added++; }
     }
     if (!d.challenge && inc.challenge) d.challenge = inc.challenge;
     for (const c of inc.past) if (!d.past.some((x) => x.start === c.start)) d.past.push(c);

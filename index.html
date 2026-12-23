@@ -42,6 +42,7 @@
 <main id="machine">
   <div id="slot">
     <div id="sheet">
+      <img id="print" alt="The photo on this page" hidden>
       <div id="ink" aria-hidden="true"></div>
       <textarea id="text" aria-label="Your post" aria-describedby="count" rows="1" spellcheck="false" autocapitalize="sentences" autocomplete="off" enterkeyhint="enter"></textarea>
     </div>
@@ -49,7 +50,8 @@
   <button id="keep" class="slab"><span>Keep</span></button>
   <output id="count" class="slab" aria-live="off">280</output>
   <button id="post" class="slab"><span>Post</span></button>
-  <button id="as-picture"><span>Post as a picture</span></button>
+  <div id="pencil"><button id="photo"><span>Add a photo</span></button><button id="as-picture"><span>Post as a picture</span></button></div>
+  <input type="file" id="pick" accept="image/jpeg,image/png,image/webp" aria-label="Choose a photo" tabindex="-1" hidden>
 </main>
 
 <nav id="nav">
@@ -71,10 +73,9 @@
 <dialog id="thirty" aria-labelledby="h-thirty">
   <header><h2 id="h-thirty">Thirty days</h2><button class="back">Back to the page</button></header>
   <div class="across">
-    <div class="facade"><ol id="cells" aria-label="Thirty windows, one for each day"></ol></div>
+    <div class="facade"><ol id="cells" aria-label="Thirty windows, one for each day"></ol><p id="that-day" class="slip" aria-live="polite"></p></div>
     <div class="told">
       <p id="told"></p>
-      <p id="that-day" aria-live="polite"></p>
       <p class="acts"><button id="begin">Begin today</button><button id="save-building" hidden>Save a picture</button><button id="leave" hidden>Stop here</button></p>
     </div>
   </div>
@@ -92,17 +93,21 @@
       <label><input type="checkbox" id="s-lamp"><span>Lamp</span></label>
       <label><input type="checkbox" id="s-sound"><span>Radio</span></label>
     </fieldset>
+    <fieldset><legend>On X</legend>
+      <label><input type="checkbox" id="s-premium"><span>I have Premium</span></label>
+      <p>X lets its subscribers write up to 25,000 characters.</p>
+    </fieldset>
     <fieldset id="door" hidden><legend>The feed</legend>
       <label><input type="checkbox" id="s-door"><span>Keep it closed</span></label>
       <p>Home, Explore and Notifications bring you here instead.</p>
     </fieldset>
     <section><h3>Your pages</h3>
-      <p>They live in this browser and nowhere else. Save a copy now and then.</p>
+      <p>They live in this browser and nowhere else. Save a copy now and then. Photos aren’t in it, only words.</p>
       <p class="acts"><button id="export">Save a copy</button><button id="import">Bring one back</button><input type="file" id="file" accept=".json,application/json" hidden></p>
     </section>
     <section class="small">
       <p id="keys-hint"><kbd id="mod">Ctrl</kbd> <kbd>Enter</kbd> posts. <kbd class="mod">Ctrl</kbd> <kbd>S</kbd> keeps a draft.</p>
-      <p>After an idea by <a href="https://x.com/awdii_/status/2134777119599477175" target="_blank" rel="noopener noreferrer">@awdii_</a>.<span id="source" hidden> <a target="_blank" rel="noopener noreferrer">Source, and the extension that closes the feed</a>.</span></p>
+      <p><span id="source" hidden><a target="_blank" rel="noopener noreferrer">Source, and the extension that closes the feed</a>.</span></p>
     </section>
   </div>
 </dialog>

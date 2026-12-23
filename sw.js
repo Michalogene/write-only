@@ -1,7 +1,7 @@
 // Lets the room open without a connection. Pictures and fonts come from the
 // cache; pages and code are asked for first, so an update is never held back.
-const CACHE = "write-only-1";
-const CORE = ["./", "app/style.css", "app/main.js", "app/room.js", "app/glass.js", "app/geometry.js", "app/store.js", "app/count.js", "app/links.js", "app/sound.js"];
+const CACHE = "write-only-6";
+const CORE = ["./", "app/style.css", "app/main.js", "app/room.js", "app/glass.js", "app/geometry.js", "app/store.js", "app/photos.js", "app/count.js", "app/links.js", "app/sound.js"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n.startsWith("write-only-") && n !== CACHE).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {

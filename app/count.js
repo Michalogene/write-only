@@ -2,7 +2,7 @@
 // emoji weigh two, and any link weighs 23 however long it is.
 import { LINK, ASCII_DOMAIN, TCO, NOT_BEFORE } from "./links.js";
 
-export const LIMIT = 280;
+export const LIMIT = 280, LONG = 25000;                                     // LONG: with X Premium
 const LINK_WEIGHT = 23;
 
 let EMOJI;
@@ -46,7 +46,7 @@ export function links(text) {
 
 const light = (c) => c <= 4351 || (c >= 8192 && c <= 8205) || (c >= 8208 && c <= 8223) || (c >= 8242 && c <= 8247);
 
-function weigh(text) {
+function weigh(text, limit) {
   const jump = new Map();
   for (const m of text.matchAll(EMOJI)) jump.set(m.index, [m.index + m[0].length, 2]);
   for (const [a, b] of links(text)) jump.set(a, [b, LINK_WEIGHT]);
@@ -55,16 +55,16 @@ function weigh(text) {
     const special = jump.get(i), c = text.codePointAt(i);
     const next = special ? special[0] : i + (c > 0xffff ? 2 : 1);
     length += special ? special[1] : light(c) ? 1 : 2;
-    if (length > LIMIT && cut < 0) cut = i;
+    if (length > limit && cut < 0) cut = i;
     i = next;
   }
   return { length, cut };
 }
 
 /** length: what X will say. cut: where the text stops fitting, or -1. */
-export function measure(text) {
+export function measure(text, limit = LIMIT) {
   const clean = text.normalize();
-  const r = weigh(clean);
+  const r = weigh(clean, limit);
   if (r.cut >= 0 && clean !== text) {
     let lo = 0, hi = text.length;
     while (lo < hi) {

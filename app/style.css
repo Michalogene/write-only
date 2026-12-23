@@ -43,6 +43,10 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 #ink b { font-weight: 400; color: var(--ribbon); text-shadow: 0 0 .7px #a0241273; }
 .over #ink { visibility: visible; }
 .over #text { color: transparent; text-shadow: none; }
+/* a print slipped behind the page, and carried up with it */
+#print { position: absolute; right: 7%; bottom: calc(100% - 12px); width: auto; background: #f4ecdb; border: 6px solid #f4ecdb; transform: rotate(1deg); transform-origin: 50% 100%; clip-path: inset(-40px -40px 10px); box-shadow: 0 1px 2px #0007, 0 6px 18px -4px #000a; pointer-events: none; }
+.night.unlit #print { filter: brightness(.42) saturate(.7); }
+.dropping #sheet { outline: 1.5px dashed #6a5543; outline-offset: -10px; }
 .nogl #sheet { background: #dcc79f; box-shadow: 0 -1px 0 #f1dfba; }
 
 .slab { display: grid; place-items: center; font-family: var(--book); line-height: 1; pointer-events: auto; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
@@ -55,16 +59,19 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 .night.unlit #keep { color: #d5dce0; }
 .night.unlit #text::placeholder { color: #1d1a1a; }
 #count { font-family: var(--type); color: #e9cf9f; letter-spacing: .06em; font-variant-numeric: tabular-nums; text-shadow: 0 0 9px #e0913d73; pointer-events: none; transition: color .3s; }
+#count.long { letter-spacing: 0; }
 #count.near { color: #f3a84f; }
 #count.past { color: #ff8061; text-shadow: 0 0 9px #e0402473; }
 /* a line in pencil, on the paper under the roller */
-#as-picture { display: grid; place-items: center; white-space: nowrap; font: italic 400 16px/1 var(--book); color: #4a3726; pointer-events: auto; touch-action: manipulation; transition: opacity .3s, visibility .3s; }
-#as-picture span { text-decoration: underline; text-decoration-color: #21181255; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-#as-picture:hover span { text-decoration-color: currentColor; }
-#as-picture:focus-visible { outline-color: var(--ink); outline-offset: -3px; }
-.night.unlit #as-picture { color: #1d1a1a; }
-.empty #as-picture, .away #as-picture, .nogl #as-picture { opacity: 0; visibility: hidden; }
-.busy #as-picture { pointer-events: none; }
+#pencil { display: flex; justify-content: center; gap: 1.5em; }
+#pencil button { display: grid; place-items: center; white-space: nowrap; font: italic 400 16px/1 var(--book); color: #4a3726; pointer-events: auto; touch-action: manipulation; transition: opacity .3s, visibility .3s; }
+#pencil span { text-decoration: underline; text-decoration-color: #21181255; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+#pencil button:hover span { text-decoration-color: currentColor; }
+#pencil button:focus-visible { outline-color: var(--ink); outline-offset: -3px; }
+.night.unlit #pencil button { color: #1d1a1a; }
+.away #pencil button { opacity: 0; visibility: hidden; }
+.empty #as-picture, .pictured #as-picture, .nogl #as-picture { display: none; }
+.busy #pencil button { pointer-events: none; }
 .slab:focus-visible { outline-offset: 1px; border-radius: 5px; }
 
 /* ---- the things in the room */
@@ -83,10 +90,12 @@ button { background: none; border: 0; padding: 0; cursor: pointer; }
 #nav i { font-style: normal; opacity: .72; margin-left: .38em; font-size: .86em; }
 #note { position: fixed; top: max(18px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(560px, 100vw - 520px); text-align: center; font-size: 18px; line-height: 1.4; opacity: 0; transition: opacity .5s; pointer-events: none; text-shadow: 0 0 2px #000a, 0 1px 12px #000; text-wrap: balance; }
 #note.said { opacity: 1; pointer-events: auto; }
+#note.todo { font-size: 21px; }
 #note button, #note a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; margin-left: .5em; white-space: nowrap; }
 .morning #nav, .morning #note { color: #1f211d; text-shadow: 0 0 4px #f3e8d5, 0 0 9px #f3e8d5, 0 0 18px #f3e8d5, 0 0 30px #f3e8d5cc; }
 .reading #nav, .reading #things, .reading #machine, .reading #note:not(.over-all) { opacity: 0; pointer-events: none; visibility: hidden; }
-#machine, #nav, #things { transition: opacity .3s, visibility .3s; }
+#machine, #nav, #things { transition: opacity .3s; }
+.reading :is(#machine, #nav, #things) { transition: opacity .3s, visibility 0s .3s; }       /* back at once, so the page can take the caret */
 @media (max-width: 900px) { #note { top: auto; bottom: max(20px, env(safe-area-inset-bottom)); max-width: calc(100vw - 40px); color: var(--lamp); text-shadow: 0 0 2px #000a, 0 1px 12px #000; } .morning #note { color: #f4e6cb; text-shadow: 0 0 2px #000a, 0 1px 12px #000; } .raised #note { bottom: auto; top: calc(var(--vt, 0px) + 54px); } .raised.morning #note { color: #2a2d29; text-shadow: 0 0 10px #ece1d0, 0 0 3px #ece1d0; } }
 @media (max-width: 900px) and (orientation: landscape) { #note { bottom: auto; top: 14px; max-width: calc(100vw - 400px); font-size: 15px; } }
 
@@ -114,6 +123,8 @@ h3, legend { font: italic 400 17px/1.4 var(--book); color: var(--ink-low); paddi
 .slip button::before, .card button::before { content: ""; position: absolute; inset: -10px -8px; }
 .slip button:hover, .card button:hover { text-decoration-color: currentColor; }
 .slip :focus-visible, .card :focus-visible { outline-color: var(--ink); }
+.slip img { display: block; max-width: 45%; max-height: 180px; margin-bottom: 14px; border: 5px solid #f4ecdb; box-shadow: 0 1px 3px #0006; }
+.slip p.wordless { font: italic 17px/1.5 var(--book); color: var(--ink-low); }
 .none { font-size: 21px; line-height: 1.5; max-width: 22em; text-shadow: 0 1px 14px #0009; text-wrap: balance; }
 
 .card { padding: 30px 34px 28px; display: grid; gap: 26px; font-size: 18px; }
@@ -134,23 +145,44 @@ kbd { font: 15px var(--type); }
 @media (hover: none) { #keys-hint { display: none; } }
 
 /* ---- across the street */
-#thirty > * { width: min(880px, 100%); }
-.across { display: grid; grid-template-columns: minmax(0, 420px) 1fr; gap: 52px; align-items: center; }
-.facade { position: relative; aspect-ratio: 840 / 1080; background: url(../assets/room/front-dark.webp) 50% / cover; box-shadow: 0 30px 70px -30px #000c; border-radius: 2px; }
+/* through the window: the building itself is painted on #room, these are only the words and what you can touch */
+#thirty { padding: 0; overflow: hidden; animation: none; text-shadow: 0 0 2px #0a0e1866, 0 1px 16px #0a0e18b0; }
+#thirty > *, #thirty .across { width: auto; margin: 0; }
+#thirty > header { position: absolute; z-index: 1; top: 0; left: 0; right: 0; padding: max(18px, env(safe-area-inset-top)) var(--edge) 0; }
+#thirty > header { pointer-events: none; } #thirty .back { pointer-events: auto; }
+#thirty > #note { width: max-content; z-index: 3; }
+#thirty h2 { font: italic 400 clamp(18px, 1.12vw, 25px)/1.4 var(--book); letter-spacing: 0; }
+#thirty .back { font-size: clamp(18px, 1.12vw, 25px); line-height: 1.4; }
+.facade { position: absolute; inset: 0; pointer-events: none; }
+.told { position: absolute; left: var(--edge); top: clamp(72px, 13vh, 170px); width: min(40vw, 620px); }
+.told::before { content: ""; position: absolute; z-index: -1; inset: -40vh -14vw -16vh -20vw; background: radial-gradient(closest-side, #0b0f1ae0, #0b0f1ab8 45%, #0b0f1a00); pointer-events: none; }
+.morning .told::before { background: radial-gradient(closest-side, #f0e8dcf0, #f0e8dcc0 45%, #f0e8dc00); }
+.nogl .told::before { content: none; }
+#thirty[open] > header, #thirty[open] .told { animation: arrive .9s 2.1s cubic-bezier(.2, .7, .2, 1) backwards; }
+@keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
 #cells { list-style: none; padding: 0; }
-#cells li { position: absolute; }
+#cells li { position: absolute; pointer-events: auto; }
 #cells button { position: absolute; inset: 0; cursor: default; }
-#cells i { position: absolute; inset: -28% -34%; background: url(../assets/room/front-lit.webp) no-repeat; opacity: 0; -webkit-mask: radial-gradient(closest-side, #000 52%, #0000); mask: radial-gradient(closest-side, #000 52%, #0000); transition: opacity 1.2s; pointer-events: none; }
+#cells i { position: absolute; inset: -28% -34%; background: url(../assets/room/front-lit.webp?6) no-repeat; opacity: 0; -webkit-mask: radial-gradient(closest-side, #000 52%, #0000); mask: radial-gradient(closest-side, #000 52%, #0000); transition: opacity 1.2s; pointer-events: none; }
 #cells li.on i { opacity: 1; }
 #cells li.on button { cursor: pointer; }
-#cells li.today button::after { content: ""; position: absolute; left: 24%; right: 24%; bottom: 3%; height: 2px; background: #f3b765; opacity: .85; }
-#cells li.on.today button::after { opacity: 0; }
 #cells button:focus-visible { outline-offset: -4px; }
-#told { font-size: 23px; line-height: 1.42; text-wrap: pretty; text-shadow: 0 1px 14px #0009; }
-#that-day { font: 16px/1.5 var(--type); white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 22px; min-height: 3em; color: #e4cda3; }
+#told { font-size: clamp(19px, 1.35vw, 27px); line-height: 1.45; text-wrap: pretty; }
+.lead { display: block; font-size: clamp(34px, 3.5vw, 68px); line-height: 1.08; letter-spacing: -.015em; margin-bottom: .32em; text-wrap: balance; }
+#that-day { position: absolute; width: min(330px, 30vw); padding: 18px 22px 16px; font: 16px/1.5 var(--type); white-space: pre-wrap; overflow-wrap: anywhere; text-shadow: 0 0 .7px #21181266; opacity: 0; transform: translateX(10px) rotate(-.4deg); transition: opacity .22s, transform .3s cubic-bezier(.2, .7, .2, 1); }
+#that-day.on { opacity: 1; transform: rotate(-.4deg); }
+#that-day::first-line { font: italic 16px/1.9 var(--book); color: var(--ink-low); }
 .told .acts { margin-top: 20px; font-size: 18px; }
 .told .acts button { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
 .morning dialog { color: #f7ead1; }
+.morning #thirty { color: #2c2a26; text-shadow: 0 0 14px #f3ece0, 0 0 4px #f3ece0; }
+.morning #thirty :focus-visible { outline-color: #2c2a26; }
+/* without WebGL: the building as a photograph */
+.nogl #thirty { background: #0b0d14f2; overflow-y: auto; padding: 90px 24px 40px; }
+.nogl #thirty .across { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 380px); gap: 52px; justify-content: center; align-items: center; }
+.nogl .facade { position: relative; inset: auto; pointer-events: auto; aspect-ratio: 840 / 1080; background: url(../assets/room/front-dark.webp?6) 50% / cover; border-radius: 2px; }
+.nogl .told { position: static; width: auto; }
+.nogl #that-day { left: 8%; right: 8%; bottom: 4%; width: auto; }
 
 @media (max-width: 720px) {
   :root { --edge: 20px; }
@@ -159,9 +191,16 @@ kbd { font: 15px var(--type); }
   dialog > header { padding: calc(env(safe-area-inset-top) + 24px) 4px 20px; }
   h2 { font-size: 32px; }
   .slip { padding: 20px 20px 14px; } .slip time { flex-basis: 100%; } .card { padding: 24px 22px; }
-  .across { grid-template-columns: 1fr; gap: 22px; } .facade { width: min(100%, 44vh * .95); min-width: 240px; margin-inline: auto; }
-  .told { padding: 0 4px 24px; } #told { font-size: 20px; } #that-day { min-height: 0; margin-top: 14px; }
+  .nogl #thirty .across { grid-template-columns: 1fr; gap: 22px; } .nogl .told { padding: 0 0 24px; }
 }
+@media (max-aspect-ratio: 82/100) {                       /* a phone: the building above, the words under it */
+  .told { left: 0; right: 0; top: auto; bottom: 0; width: auto; padding: 90px 24px max(30px, env(safe-area-inset-bottom)); background: linear-gradient(#0a0c1400, #0a0c14d9 62%); }
+  .morning .told { background: linear-gradient(#f0e8dc00, #f0e8dcf0 55%); }
+  #that-day { left: 20px; right: 20px; bottom: max(24px, env(safe-area-inset-bottom)); width: auto; z-index: 2; }
+  .told::before { content: none; } .told > * { transition: opacity .2s; } .facade { z-index: 2; } .facade:has(#that-day.on) + .told > * { opacity: 0; }
+  .nogl .told { background: none; } .nogl .facade:has(#that-day.on) + .told > * { opacity: 1; }
+}
+@media (max-height: 520px) and (orientation: landscape) { .told { top: 58px; } .lead { font-size: 28px; } #told { font-size: 17px; } }
 #noscript { position: fixed; inset: auto 0 24px; text-align: center; }
 @media (prefers-reduced-motion: reduce) { *, ::after, ::before { animation: none !important; transition-duration: .01s !important; } }
 /* only the lamp is the lamp, not the air around it */

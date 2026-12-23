@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Write-Only",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Closes the X feed. Home, Explore and Notifications open a quiet room to write in instead.",
   "icons": { "32": "assets/icons/32.png", "48": "assets/icons/48.png", "128": "assets/icons/128.png" },
   "action": { "default_title": "Open the room" },
